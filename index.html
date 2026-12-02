@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#d8f5ee">
+<title>Smilepoint Kids Mini Sudoku</title>
+<!-- Developed by Dumidu Samarathunga with AI -->
+<!-- Google Font -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<!-- Bootstrap 5 -->
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+
+<style>
+  /* =========================================================
+     DESIGN TOKENS
+     ========================================================= */
+  :root {
+    --mint:        #4ecdc4;
+    --mint-deep:   #2aa79b;
+    --mint-soft:   #d8f5ee;
+    --sky:         #6ec6ff;
+    --sky-soft:    #dcefff;
+    --sun:         #ffd166;
+    --sun-soft:    #fff3c4;
+    --coral:       #ff9a8b;
+    --ink:         #2f4858;
+    --ink-soft:    #6b8f9e;
+    --line:        #d9ece7;
+    --line-strong: #8fd9cb;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body { height: 100%; }
+
+  body {
+    margin: 0;
+    font-family: 'Fredoka', 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(circle at 12% 10%, rgba(255, 209, 102, .35), transparent 42%),
+      radial-gradient(circle at 88% 6%,  rgba(110, 198, 255, .38), transparent 45%),
+      radial-gradient(circle at 50% 105%, rgba(78, 205, 196, .40), transparent 58%),
+      linear-gradient(160deg, #f4fdff 0%, #eafaf4 100%);
+    background-attachment: fixed;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* =========================================================
+     PAGE SHELL
+     ========================================================= */
+  .app {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    gap: clamp(6px, 1.4vmin, 16px);
+    padding: clamp(8px, 1.8vmin, 20px) clamp(10px, 2vw, 26px);
+    width: 100%;
+    max-width: 1080px;
+    margin: 0 auto;
+    min-height: 0;
+  }
+
+  /* ---------- Header ---------- */
+  .topbar {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 1.6vmin, 16px);
+    text-align: left;
+  }
+  .logo {
+    width: clamp(34px, 6.4vmin, 52px);
+    height: auto;
+    flex: 0 0 auto;
+    filter: drop-shadow(0 3px 6px rgba(78, 205, 196, .35));
+    animation: float 4s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(-2deg); }
+    50%      { transform: translateY(-5px) rotate(2deg); }
+  }
+  .titles h1 {
+    margin: 0;
+    font-size: clamp(17px, 3.3vmin, 30px);
+    font-weight: 700;
+    letter-spacing: .3px;
+    line-height: 1.15;
+  }
+  .titles h1 .accent { color: var(--mint-deep); }
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: clamp(11px, 1.9vmin, 15px);
+    font-weight: 500;
+    color: var(--ink-soft);
+  }
+
+  /* ---------- Play area (board + panel) ---------- */
+  .play-area {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(12px, 2.8vmin, 36px);
+  }
+
+  /* =========================================================
+     6x6 SUDOKU BOARD
+     ========================================================= */
+  .board {
+    flex: 0 0 auto;
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: repeat(6, 1fr);
+    width: min(90vw, 54vh, 440px);
+    aspect-ratio: 1 / 1;
+    background: #fff;
+    border: 3px solid var(--line-strong);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: 0 12px 28px rgba(78, 205, 196, .28),
+                0 2px 0 rgba(255, 255, 255, .9) inset;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  .cell {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(18px, 4.4vmin, 32px);
+    font-weight: 600;
+    line-height: 1;
+    color: #2a6f97;
+    background: #fff;
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    cursor: pointer;
+    transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* thin separators: remove on outer edges */
+  .cell:nth-child(6n)   { border-right: none; }
+  .cell:nth-child(n+31) { border-bottom: none; }
+
+  /* thick separators between the six 2x3 boxes */
+  .cell:nth-child(6n+3) { border-right: 3px solid var(--line-strong); }
+  .cell:nth-child(n+7):nth-child(-n+12),
+  .cell:nth-child(n+19):nth-child(-n+24) { border-bottom: 3px solid var(--line-strong); }
+
+  /* ---- cell states (order matters: later rules win) ---- */
+  .cell.peer      { background: #eefaf6; }
+  .cell.given     { background: var(--sky-soft); color: #1d5f8a; font-weight: 700; }
+  .cell.given.peer{ background: #c9e6fd; }
+  .cell.hint      { background: #ddf7e7; color: #1f7a4d; font-weight: 700; }
+  .cell.hint.peer { background: #c6efd7; }
+
+  .cell.same::after {
+    content: '';
+    position: absolute;
+    inset: 5px;
+    border-radius: 10px;
+    border: 2px dashed var(--sun);
+    pointer-events: none;
+  }
+
+  .cell.selected {
+    background: var(--sun-soft);
+    box-shadow: inset 0 0 0 3px #ffcb52;
+  }
+  .cell.selected.given { background: #ffeeb8; }
+
+  /* check-answer feedback (declared last + !important to always win) */
+  .cell.wrong   { background: #ffe0d8 !important; color: #d9502e !important; }
+  .cell.correct { background: #d9f5df !important; color: #22854c !important; }
+
+  @keyframes pop {
+    0%   { transform: scale(.55); }
+    60%  { transform: scale(1.14); }
+    100% { transform: scale(1); }
+  }
+  .cell.pop { animation: pop .24s ease; }
+
+  @keyframes boardCheer {
+    0%, 100% { transform: scale(1); }
+    50%      { transform: scale(1.025); }
+  }
+  .board.cheer { animation: boardCheer .6s ease 2; }
+
+  /* =========================================================
+     SIDE PANEL — controls
+     ========================================================= */
+  .panel {
+    flex: 0 0 auto;
+    width: min(90vw, 330px);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(8px, 1.6vmin, 14px);
+  }
+
+  .status {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    min-height: 2.4em;
+    padding: clamp(5px, 1vmin, 9px) 14px;
+    font-size: clamp(12px, 2vmin, 16px);
+    font-weight: 500;
+    color: #3f7c8c;
+    background: rgba(255, 255, 255, .8);
+    border: 2px dashed #b7e6da;
+    border-radius: 999px;
+    transition: background-color .2s ease, border-color .2s ease, color .2s ease;
+  }
+  .status.good {
+    background: #d9f5df;
+    border-color: #8fdcaa;
+    color: #1f7a4d;
+  }
+
+  /* ---- number pad ---- */
+  .numpad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: clamp(6px, 1.2vmin, 10px);
+  }
+
+  .btn-key {
+    font-family: inherit;
+    font-weight: 600;
+    font-size: clamp(18px, 3.2vmin, 26px);
+    color: #1d6b8f;
+    height: clamp(42px, 7.4vh, 62px);
+    padding: 0;
+    border: none;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #e8f6ff 100%);
+    box-shadow: 0 4px 0 #bfe4f7, 0 6px 14px rgba(47, 72, 88, .08);
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  }
+  .btn-key:hover  { filter: brightness(1.03); }
+  .btn-key:active { transform: translateY(3px); box-shadow: 0 1px 0 #bfe4f7; }
+  .btn-key:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+  .btn-key.erase {
+    grid-column: 1 / -1;
+    font-size: clamp(14px, 2.4vmin, 19px);
+    color: #c9522f;
+    background: linear-gradient(180deg, #ffffff 0%, #ffe9e4 100%);
+    box-shadow: 0 4px 0 #ffc8b8, 0 6px 14px rgba(47, 72, 88, .08);
+  }
+  .btn-key.erase:active { box-shadow: 0 1px 0 #ffc8b8; }
+
+  /* ---- action buttons ---- */
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: clamp(6px, 1.2vmin, 10px);
+  }
+  .actions .wide { grid-column: 1 / -1; }
+
+  .btn-action {
+    font-family: inherit;
+    font-weight: 600;
+    font-size: clamp(13px, 2.1vmin, 17px);
+    height: clamp(40px, 6.6vh, 54px);
+    padding: 0 8px;
+    border: none;
+    border-radius: 16px;
+    color: #fff;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .08s ease, box-shadow .08s ease, filter .15s ease;
+  }
+  .btn-action:hover  { filter: brightness(1.05); }
+  .btn-action:active { transform: translateY(3px); }
+  .btn-action:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+
+  .btn-hint  { color: #7a5300; background: linear-gradient(180deg, #ffd97a, #ffc93c); box-shadow: 0 4px 0 #e0a800; }
+  .btn-hint:active  { box-shadow: 0 1px 0 #e0a800; }
+
+  .btn-check { background: linear-gradient(180deg, #8ecbff, #5fb4f7); box-shadow: 0 4px 0 #2f8fd8; }
+  .btn-check:active { box-shadow: 0 1px 0 #2f8fd8; }
+
+  .btn-new   { background: linear-gradient(180deg, #6fe0d2, #3fc8b8); box-shadow: 0 4px 0 #26a294; }
+  .btn-new:active   { box-shadow: 0 1px 0 #26a294; }
+
+  /* =========================================================
+     FOOTER
+     ========================================================= */
+  .footer {
+    flex: 0 0 auto;
+    text-align: center;
+    font-size: clamp(11px, 1.7vmin, 14px);
+    font-weight: 500;
+    color: #7ba3af;
+    padding: 2px 0 4px;
+  }
+  .footer a {
+    color: var(--mint-deep);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .footer a:hover { text-decoration: underline; }
+
+  /* =========================================================
+     WIN MODAL
+     ========================================================= */
+  .win-content {
+    border: none;
+    border-radius: 26px;
+    background: linear-gradient(180deg, #ffffff 0%, #f1fdfa 100%);
+    box-shadow: 0 24px 60px rgba(47, 72, 88, .25);
+  }
+  .win-emoji {
+    font-size: clamp(44px, 9vmin, 68px);
+    line-height: 1;
+    animation: float 2.4s ease-in-out infinite;
+  }
+  .win-title {
+    font-size: clamp(22px, 4.4vmin, 32px);
+    font-weight: 700;
+    color: var(--ink);
+    margin: 12px 0 6px;
+  }
+  .win-text {
+    color: var(--ink-soft);
+    font-size: clamp(13px, 2.2vmin, 17px);
+    margin-bottom: 22px;
+  }
+  .play-again {
+    font-family: inherit;
+    font-weight: 700;
+    font-size: clamp(16px, 2.6vmin, 20px);
+    color: #fff;
+    width: 100%;
+    padding: clamp(12px, 2.2vmin, 16px) 22px;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #6fe0d2, #3fc8b8);
+    box-shadow: 0 5px 0 #26a294;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  .play-again:active { transform: translateY(3px); box-shadow: 0 2px 0 #26a294; }
+
+  /* =========================================================
+     COMPACT / PORTRAIT LAYOUT
+     ========================================================= */
+  @media (max-width: 640px) {
+    .board { width: min(88vw, 46vh, 420px); }
+    .panel { width: min(92vw, 420px); }
+
+    .numpad { grid-template-columns: repeat(4, 1fr); }
+    .btn-key { height: clamp(38px, 5.8vh, 52px); }
+    .btn-key.erase { grid-column: span 2; }
+
+    .actions { grid-template-columns: repeat(3, 1fr); }
+    .actions .wide { grid-column: auto; }
+    .btn-action { font-size: clamp(12px, 3.2vw, 15px); }
+  }
+
+  /* Very short landscape windows */
+  @media (max-height: 560px) and (min-width: 641px) {
+    .board { width: min(44vw, 62vh, 380px); }
+    .subtitle { display: none; }
+  }
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M32 8c-6 0-8 3-14 3S8 12 8 20c0 8 4 12 6 18 1.5 4.5 2 18 7 18 4 0 4-8 6-13 1-2.5 2-4 5-4s4 1.5 5 4c2 5 2 13 6 13 5 0 5.5-13.5 7-18 2-6 6-10 6-18 0-8-4-9-10-9-6 0-8-3-14-3z"
+            fill="#ffffff" stroke="#4ecdc4" stroke-width="3.5" stroke-linejoin="round"/>
+      <circle cx="48" cy="14" r="4" fill="#ffd166"/>
+      <circle cx="24" cy="24" r="2.6" fill="#bfeef0"/>
+      <circle cx="40" cy="30" r="2.6" fill="#bfeef0"/>
+    </svg>
+    <div class="titles">
+      <h1>Smilepoint <span class="accent">Kids</span> Mini Sudoku</h1>
+      <p class="subtitle">Fill every row, column &amp; box with 1&ndash;6</p>
+    </div>
+  </header>
+
+  <!-- ================= PLAY AREA ================= -->
+  <main class="play-area">
+
+    <!-- The 6x6 grid is generated by JavaScript -->
+    <div class="board" id="board" role="grid" aria-label="6 by 6 Sudoku grid"></div>
+
+    <!-- Controls -->
+    <aside class="panel">
+
+      <div class="status" id="status" role="status" aria-live="polite">
+        Tap a square, then pick a number! 👇
+      </div>
+
+      <div class="numpad" id="numpad">
+        <button type="button" class="btn-key" data-num="1">1</button>
+        <button type="button" class="btn-key" data-num="2">2</button>
+        <button type="button" class="btn-key" data-num="3">3</button>
+        <button type="button" class="btn-key" data-num="4">4</button>
+        <button type="button" class="btn-key" data-num="5">5</button>
+        <button type="button" class="btn-key" data-num="6">6</button>
+        <button type="button" class="btn-key erase" id="eraseBtn">⌫ Erase</button>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn-action btn-hint"  id="hintBtn">💡 Hint</button>
+        <button type="button" class="btn-action btn-check" id="checkBtn">✅ Check</button>
+        <button type="button" class="btn-action btn-new wide" id="newBtn">🔄 New Puzzle</button>
+      </div>
+
+    </aside>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="footer">
+    🦷 Smilepoint Dental &nbsp;•&nbsp;
+    <a href="https://smilepoint.com.sg" target="_blank" rel="noopener">smilepoint.com.sg</a>
+  </footer>
+
+</div>
+
+<!-- ================= WIN MODAL ================= -->
+<div class="modal fade" id="winModal" tabindex="-1" aria-labelledby="winTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content win-content">
+      <div class="modal-body text-center p-4 p-sm-5">
+        <div class="win-emoji">🦷✨</div>
+        <h2 class="win-title" id="winTitle">Super Smile!<br>You Solved It!</h2>
+        <p class="win-text">Your smile is sparkling clean — amazing job!</p>
+        <button type="button" class="play-again" id="playAgainBtn">Play Again 🎉</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS bundle (needed for the win modal) -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =========================================================
+     1. SUDOKU ENGINE
+     ========================================================= */
+
+  const SIZE      = 6;   // 6 x 6 board
+  const BOX_ROWS  = 2;   // each box is 2 rows tall
+  const BOX_COLS  = 3;   // each box is 3 columns wide
+  const MIN_BLANK = 14;  // fewest empty cells to create
+  const MAX_BLANK = 18;  // most empty cells to create
+
+  /** Fisher–Yates shuffle (returns the same array, shuffled). */
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  /** Top-left coordinates of the 2x3 box that contains (r, c). */
+  function boxOrigin(r, c) {
+    return [
+      Math.floor(r / BOX_ROWS) * BOX_ROWS,
+      Math.floor(c / BOX_COLS) * BOX_COLS
+    ];
+  }
+
+  /** True when `val` can legally be placed at (r, c). */
+  function isSafe(grid, r, c, val) {
+    for (let i = 0; i < SIZE; i++) {
+      if (grid[r][i] === val) return false;  // same row
+      if (grid[i][c] === val) return false;  // same column
+    }
+    const origin = boxOrigin(r, c);
+    for (let i = origin[0]; i < origin[0] + BOX_ROWS; i++) {
+      for (let j = origin[1]; j < origin[1] + BOX_COLS; j++) {
+        if (grid[i][j] === val) return false; // same 2x3 box
+      }
+    }
+    return true;
+  }
+
+  /** First empty cell as [row, col], or null when the grid is full. */
+  function firstEmpty(grid) {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (grid[r][c] === 0) return [r, c];
+      }
+    }
+    return null;
+  }
+
+  /** Randomised backtracking fill — produces a complete, valid solution. */
+  function fillGrid(grid) {
+    const pos = firstEmpty(grid);
+    if (!pos) return true;                 // nothing left to fill → solved
+    const r = pos[0], c = pos[1];
+
+    for (const val of shuffle([1, 2, 3, 4, 5, 6])) {
+      if (isSafe(grid, r, c, val)) {
+        grid[r][c] = val;
+        if (fillGrid(grid)) return true;   // recurse
+        grid[r][c] = 0;                    // backtrack
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Counts solutions of `grid`, stopping as soon as `limit` is reached.
+   * Used to make sure every generated puzzle has exactly one answer.
+   */
+  function countSolutions(grid, limit) {
+    if (limit <= 0) return 0;
+
+    const pos = firstEmpty(grid);
+    if (!pos) return 1;                    // complete grid = 1 solution
+
+    const r = pos[0], c = pos[1];
+    let total = 0;
+
+    for (let val = 1; val <= SIZE; val++) {
+      if (!isSafe(grid, r, c, val)) continue;
+      grid[r][c] = val;
+      total += countSolutions(grid, limit - total);
+      grid[r][c] = 0;
+      if (total >= limit) break;
+    }
+    return total;
+  }
+
+  /**
+   * Builds a fresh puzzle:
+   *   • random full solution
+   *   • remove 14–18 cells, keeping the answer unique
+   *   • retry a few times if the removal target was not reached
+   */
+  function makePuzzle() {
+    let best = null;
+
+    for (let attempt = 0; attempt < 15; attempt++) {
+      // --- 1. complete random solution ---
+      const solution = Array.from({ length: SIZE }, () => new Array(SIZE).fill(0));
+      fillGrid(solution);
+
+      // --- 2. carve out blanks ---
+      const puzzle = solution.map(row => row.slice());
+      const target = MIN_BLANK + Math.floor(Math.random() * (MAX_BLANK - MIN_BLANK + 1));
+      const order  = shuffle(Array.from({ length: SIZE * SIZE }, (_, i) => i));
+      let blanks = 0;
+
+      for (const idx of order) {
+        if (blanks >= target) break;
+        const r = Math.floor(idx / SIZE);
+        const c = idx % SIZE;
+        const saved = puzzle[r][c];
+        if (saved === 0) continue;
+
+        puzzle[r][c] = 0;
+        // keep the blank only if exactly one solution still exists
+        if (countSolutions(puzzle.map(row => row.slice()), 2) === 1) {
+          blanks++;
+        } else {
+          puzzle[r][c] = saved;
+        }
+      }
+
+      if (!best || blanks > best.blanks) best = { solution, puzzle, blanks };
+      if (blanks >= MIN_BLANK) break;      // good enough, stop retrying
+    }
+
+    return best;
+  }
+
+  /* =========================================================
+     2. GAME STATE
+     ========================================================= */
+
+  const state = {
+    solution: [],   // 2D full answer
+    values:   [],   // 2D current numbers (0 = empty)
+    given:    [],   // 2D booleans – starting clues (locked)
+    hinted:   [],   // 2D booleans – cells filled by the Hint button (locked)
+    marks:    {},   // "r,c" -> 'correct' | 'wrong'
+    selected: null, // { r, c } or null
+    solved:   false
+  };
+
+  /* =========================================================
+     3. DOM REFERENCES
+     ========================================================= */
+
+  const boardEl    = document.getElementById('board');
+  const numpadEl   = document.getElementById('numpad');
+  const statusEl   = document.getElementById('status');
+  const winModalEl = document.getElementById('winModal');
+
+  const cells = [];   // flat list of the 36 cell elements (index = r * 6 + c)
+
+  let markTimer   = null;
+  let statusTimer = null;
+  let winModal    = null;
+
+  /* =========================================================
+     4. BOARD CONSTRUCTION
+     ========================================================= */
+
+  function buildBoard() {
+    boardEl.innerHTML = '';
+    cells.length = 0;
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.setAttribute('role', 'gridcell');
+        cell.dataset.r = r;
+        cell.dataset.c = c;
+        cell.addEventListener('click', () => selectCell(r, c));
+        boardEl.appendChild(cell);
+        cells.push(cell);
+      }
+    }
+  }
+
+  /* =========================================================
+     5. RENDERING
+     ========================================================= */
+
+  /** Repaints every cell: numbers, colours and highlights. */
+  function paint() {
+    const sel     = state.selected;
+    const selVal  = sel ? state.values[sel.r][sel.c] : 0;
+    const selBoxR = sel ? Math.floor(sel.r / BOX_ROWS) : -1;
+    const selBoxC = sel ? Math.floor(sel.c / BOX_COLS) : -1;
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const el = cells[r * SIZE + c];
+        const v  = state.values[r][c];
+
+        el.textContent = v ? v : '';
+
+        const cls = ['cell'];
+
+        // locked starting numbers / hint numbers
+        if (state.given[r][c])  cls.push('given');
+        if (state.hinted[r][c]) cls.push('hint');
+
+        // highlight the selected cell + its row, column and box
+        if (sel) {
+          const sameBox = Math.floor(r / BOX_ROWS) === selBoxR &&
+                          Math.floor(c / BOX_COLS) === selBoxC;
+
+          if (r === sel.r || c === sel.c || sameBox) cls.push('peer');
+
+          if (r === sel.r && c === sel.c) {
+            cls.push('selected');
+          } else if (selVal && v === selVal) {
+            cls.push('same');            // same number elsewhere → dashed ring
+          }
+        }
+
+        // check-answer feedback
+        const mark = state.marks[r + ',' + c];
+        if (mark) cls.push(mark);
+
+        el.className = cls.join(' ');
+      }
+    }
+  }
+
+  /** Small "pop" animation when a number is entered. */
+  function popCell(r, c) {
+    const el = cells[r * SIZE + c];
+    el.classList.remove('pop');
+    void el.offsetWidth;   // force reflow so the animation restarts
+    el.classList.add('pop');
+  }
+
+  /** Updates the little helper message above the keypad. */
+  function setStatus(text, good) {
+    statusEl.textContent = text;
+    statusEl.classList.toggle('good', !!good);
+  }
+
+  /** Shows a message for a moment, then restores the standing prompt. */
+  function flashStatus(text) {
+    const previous = statusEl.textContent;
+    setStatus(text);
+    clearTimeout(statusTimer);
+    statusTimer = setTimeout(() => {
+      if (!state.solved) setStatus(previous);
+    }, 1800);
+  }
+
+  /* =========================================================
+     6. GAME FLOW
+     ========================================================= */
+
+  /** Starts a brand-new puzzle. */
+  function newGame() {
+    const { solution, puzzle } = makePuzzle();
+
+    state.solution = solution;
+    state.values   = puzzle.map(row => row.slice());
+    state.given    = puzzle.map(row => row.map(v => v !== 0));
+    state.hinted   = Array.from({ length: SIZE }, () => new Array(SIZE).fill(false));
+    state.marks    = {};
+    state.selected = null;
+    state.solved   = false;
+
+    clearTimeout(markTimer);
+    boardEl.classList.remove('cheer');
+
+    paint();
+    setStatus('Tap a square, then pick a number! 👇');
+  }
+
+  /** Selects a cell (and clears nothing else — highlights handle the rest). */
+  function selectCell(r, c) {
+    if (state.solved) return;
+    state.selected = { r, c };
+    paint();
+  }
+
+  /** Puts `num` (1–6) into the selected cell. */
+  function placeNumber(num) {
+    if (state.solved) return;
+
+    const sel = state.selected;
+    if (!sel) { flashStatus('Tap a square first! 👆'); return; }
+
+    const { r, c } = sel;
+    if (state.given[r][c])  { flashStatus('That clue is locked 🔒'); return; }
+    if (state.hinted[r][c]) { flashStatus('Hint numbers stay put ✨'); return; }
+
+    state.values[r][c] = num;
+    state.marks = {};              // new input → clear old check marks
+    clearTimeout(markTimer);
+    paint();
+    popCell(r, c);
+    checkForWin();
+  }
+
+  /** Clears the selected cell. */
+  function eraseCell() {
+    if (state.solved) return;
+
+    const sel = state.selected;
+    if (!sel) { flashStatus('Tap a square first! 👆'); return; }
+
+    const { r, c } = sel;
+    if (state.given[r][c])  { flashStatus('That clue is locked 🔒'); return; }
+    if (state.hinted[r][c]) { flashStatus('Hint numbers stay put ✨'); return; }
+
+    state.values[r][c] = 0;
+    state.marks = {};
+    clearTimeout(markTimer);
+    paint();
+  }
+
+  /** Fills one random empty/incorrect cell with the correct answer. */
+  function giveHint() {
+    if (state.solved) return;
+
+    const candidates = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (state.values[r][c] !== state.solution[r][c]) candidates.push([r, c]);
+      }
+    }
+
+    if (!candidates.length) {
+      flashStatus('Nothing left to hint — you got this! 💪');
+      return;
+    }
+
+    const pick = candidates[Math.floor(Math.random() * candidates.length)];
+    const r = pick[0], c = pick[1];
+
+    state.values[r][c] = state.solution[r][c];
+    state.hinted[r][c] = true;
+    state.marks = {};
+    state.selected = { r, c };
+    clearTimeout(markTimer);
+
+    paint();
+    popCell(r, c);
+    setStatus('Here is a little hint! ✨');
+    checkForWin();
+  }
+
+  /** Colours every filled cell green (correct) or soft red (wrong). */
+  function checkAnswer() {
+    if (state.solved) return;
+
+    let filled = 0;
+    state.marks = {};
+
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const v = state.values[r][c];
+        if (!v) continue;
+        filled++;
+        state.marks[r + ',' + c] =
+          v === state.solution[r][c] ? 'correct' : 'wrong';
+      }
+    }
+
+    paint();
+
+    if (!filled) {
+      flashStatus('Fill in some numbers first! ✏️');
+      return;
+    }
+
+    // gently fade the marks away after a few seconds
+    clearTimeout(markTimer);
+    markTimer = setTimeout(() => {
+      state.marks = {};
+      paint();
+    }, 4000);
+
+    setStatus('Green = correct, red = try again! 🌈');
+  }
+
+  /** Shows the celebration modal when the whole grid is correct. */
+  function checkForWin() {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (state.values[r][c] !== state.solution[r][c]) return;
+      }
+    }
+
+    state.solved = true;
+    state.selected = null;
+    state.marks = {};
+    paint();
+
+    boardEl.classList.add('cheer');
+    setStatus('Super Smile! You solved it! 🎉', true);
+
+    if (window.bootstrap && winModalEl) {
+      winModal = winModal || bootstrap.Modal.getOrCreateInstance(winModalEl);
+      setTimeout(() => winModal.show(), 350);
+    }
+  }
+
+  /* =========================================================
+     7. EVENT WIRING
+     ========================================================= */
+
+  // --- on-screen keypad (event delegation) ---
+  numpadEl.addEventListener('click', (event) => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+
+    if (btn.dataset.num) {
+      placeNumber(Number(btn.dataset.num));
+    } else if (btn.id === 'eraseBtn') {
+      eraseCell();
+    }
+    btn.blur();   // keeps keyboard input working after a tap
+  });
+
+  // --- action buttons ---
+  document.getElementById('hintBtn').addEventListener('click', function () {
+    giveHint(); this.blur();
+  });
+  document.getElementById('checkBtn').addEventListener('click', function () {
+    checkAnswer(); this.blur();
+  });
+  document.getElementById('newBtn').addEventListener('click', function () {
+    newGame(); this.blur();
+  });
+
+  // --- win modal "Play Again" ---
+  document.getElementById('playAgainBtn').addEventListener('click', () => {
+    if (winModal) winModal.hide();
+    newGame();
+  });
+
+  // --- physical keyboard support ---
+  document.addEventListener('keydown', (event) => {
+    if (state.solved) return;
+
+    const key = event.key;
+
+    if (key >= '1' && key <= '6') {
+      placeNumber(Number(key));
+      event.preventDefault();
+      return;
+    }
+
+    if (key === 'Backspace' || key === 'Delete') {
+      eraseCell();
+      event.preventDefault();
+      return;
+    }
+
+    // arrow-key navigation (bonus for desktop users)
+    const moves = {
+      ArrowUp:    [-1, 0],
+      ArrowDown:  [ 1, 0],
+      ArrowLeft:  [ 0, -1],
+      ArrowRight: [ 0, 1]
+    };
+
+    if (moves[key]) {
+      event.preventDefault();
+      if (!state.selected) {
+        state.selected = { r: 0, c: 0 };
+      } else {
+        const r = Math.min(SIZE - 1, Math.max(0, state.selected.r + moves[key][0]));
+        const c = Math.min(SIZE - 1, Math.max(0, state.selected.c + moves[key][1]));
+        state.selected = { r, c };
+      }
+      paint();
+    }
+  });
+
+  /* =========================================================
+     8. GO!
+     ========================================================= */
+
+  buildBoard();
+  newGame();
+
+})();
+</script>
+</body>
+</html>
